@@ -19,9 +19,33 @@ The supplied source includes modules for accommodation search, jobs, events, bud
 
 The web and mobile clients interact with a backend that separates API handlers, data models and business services. Production implementation, security configuration and commercial integrations are intentionally excluded.
 
-## Screenshots
+## Public architecture
 
-Live screenshots have not yet been captured or verified.
+```mermaid
+flowchart TD
+  U["Student"] --> W["Web client (Next.js / React)"]
+  U --> M["Mobile client (Expo / React Native; source architecture)"]
+  W --> A["FastAPI backend"]
+  M --> A
+  A --> S["Application services: listings, profile, budgeting, checklist"]
+  S --> D["PostgreSQL data layer"]
+  S --> I["External service and data integrations"]
+  S --> P["Payment integration (Stripe)"]
+```
+
+This is a deliberately simplified logical view based on the technical overview, not a production network diagram. It excludes private endpoints, credentials, internal topology and proprietary algorithms. The mobile/client and integration relationships describe the source architecture; they are not independent verification of production deployment.
+
+## Verified live public website screenshots
+
+Captured from [the public website](https://www.tadorg.com/) on 20 December 2026, without signing in. The examples displayed on the public landing page illustrate the product proposition; they are not proof of individual student outcomes or live matching results.
+
+| Light mode | Dark mode |
+| --- | --- |
+| ![Live homepage in light mode](screenshots/home-light.jpg) | ![Live homepage in dark mode](screenshots/home-dark.jpg) |
+
+![Live public how-it-works section](screenshots/how-it-works.jpg)
+
+The accommodation route requires an account. Authenticated feature screens and underlying data have not been independently verified here. No student account data is included.
 
 ## Attribution and access
 
