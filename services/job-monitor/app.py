@@ -15,12 +15,14 @@ from typing import Literal
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from jobicy_feed import FeedUnavailable, feed
+
 UTC = timezone.utc
 PROVIDERS = ("adzuna", "reed", "jooble")
 MAX_RECORDS = 500
 STALE_HOURS = 26  # Allows two 12-hour sync intervals plus a short grace period.
 log = logging.getLogger("uvicorn.error")
-app = FastAPI(title="UniTAD Job Intelligence & Monitoring", version="0.1.0",
+app = FastAPI(title="UniTAD Job Intelligence & Monitoring", version="0.2.0",
               description="Independent monitoring API. No production writes or provider credentials.")
 lock = threading.Lock()
 reports: dict[str, dict] = {}
@@ -45,7 +47,7 @@ def require_token(x_monitor_token: str | None = Header(default=None)) -> None:
 
 class Vacancy(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["adzuna", "reed", "jooble", "other"]
+    provider: Literal["adzuna", "reed", "jooble", "jobicy", "other"]
     source_id: str = Field(min_length=1, max_length=150)
     title: str | None = Field(default=None, max_length=200)
     company: str | None = Field(default=None, max_length=200)
@@ -196,7 +198,7 @@ def health():
 def index():
     return {"service": "UniTAD Job Intelligence & Monitoring",
             "purpose": "Standalone job-quality and sync observation service",
-            "health": "/healthz", "docs": "/docs",
+            "health": "/healthz", "docs": "/docs", "uk_remote_jobs": "/v1/jobs/uk-remote",
             "production_backend": "No changes made to the existing UniTAD backend"}
 
 
@@ -213,3 +215,18 @@ def sync_report(report: SyncReport):
 @app.get("/v1/monitor/status", dependencies=[Depends(require_token)])
 def status():
     return monitoring_state()
+
+@app.get("/v1/jobs/uk-remote")
+def uk_remote_jobs():
+    """Retrieve public Jobicy UK-filtered remote jobs without production data or credentials."""
+    try:
+        snapshot = feed.get()
+    except FeedUnavailable as error:
+        log.warning("jobicy_feed_unavailable kind=%s", error.reason)
+        raise HTTPException(503, {"source": "Jobicy", "reason": error.reason},
+                            headers={"Retry-After": str(error.retry_after)}) from None
+    fields = Vacancy.model_fields
+    records = [Vacancy.model_validate({k: v for k, v in job.items() if k in fields})
+               for job in snapshot["jobs"]]
+    snapshot["quality"] = evaluate_quality(records)["coverage_by_provider"]
+    return snapshot

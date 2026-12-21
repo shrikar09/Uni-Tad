@@ -27,6 +27,7 @@ flowchart LR
 | POST /v1/sync/report | Accept genuine per-provider sync telemetry |
 | GET /v1/monitor/status | Latest reported provider availability and missing/stale/failure alerts |
 | GET /docs | Interactive API schema |
+| GET /v1/jobs/uk-remote | Public, read-only Jobicy UK-filtered remote vacancies with source links and quality coverage |
 
 Set `MONITOR_TOKEN` to an independently generated secret (24+ characters) using
 the deployment platform's environment settings. Send it in `X-Monitor-Token` on
@@ -79,3 +80,24 @@ claimed from these local tests.
 
 This standalone module is hosted in the UniTAD GitHub repository. It is separate
 from the production application and contains no production source or credentials.
+
+## UK remote job feed (Jobicy)
+ 
+The free public Jobicy API permits normal commercial integrations with source attribution.
+The location parameter is `geo=uk`, verified from Jobicy's published location taxonomy.
+A single fixed query returns up to 50 remote listings in the current feed window.
+Each result keeps Jobicy attribution and its original link, normalized vacancy fields and
+published/expiry timestamps where supplied. A known past expiry is excluded, duplicate IDs
+are removed, and quality coverage is returned. Descriptions and employer logos are not copied.
+Unknown vacancy status, location eligibility, right-to-work permission and visa sponsorship
+are not inferred from feed presence.
+
+Requests are made on demand, never on startup or during the Render health check. Successful
+and failed requests are cached/throttled for at least an hour per service process, concurrent
+refreshes are rejected, response size is bounded and the 429 Retry-After interval is respected.
+No stale results are returned as live jobs after a failed refresh. Free-tier restarts reset
+the in-memory cache. No production database or existing provider credentials are used.
+
+Documentation: https://jobicy.com/jobs-rss-feed and https://github.com/Jobicy/remote-jobs-api.
+The new endpoint is isolated in the existing `unitad 2` service. A production UI integration
+remains a separate change.
