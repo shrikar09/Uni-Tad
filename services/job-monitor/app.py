@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from jobicy_feed import FeedUnavailable, feed
@@ -198,7 +199,7 @@ def health():
 def index():
     return {"service": "UniTAD Job Intelligence & Monitoring",
             "purpose": "Standalone job-quality and sync observation service",
-            "health": "/healthz", "docs": "/docs", "uk_remote_jobs": "/v1/jobs/uk-remote",
+            "dashboard": "/dashboard", "health": "/healthz", "docs": "/docs", "uk_remote_jobs": "/v1/jobs/uk-remote",
             "production_backend": "No changes made to the existing UniTAD backend"}
 
 
@@ -230,3 +231,26 @@ def uk_remote_jobs():
                for job in snapshot["jobs"]]
     snapshot["quality"] = evaluate_quality(records)["coverage_by_provider"]
     return snapshot
+
+
+@app.get("/dashboard", response_class=HTMLResponse, include_in_schema=False)
+def dashboard():
+    return """<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniTAD Job Monitor</title>
+<style>
+body{margin:0;background:#edf1ff;color:#22243a;font:1rem/1.6 system-ui,sans-serif}
+main{max-width:680px;margin:3rem auto;padding:1.5rem}
+h1{font-size:clamp(2rem,7vw,4rem);line-height:1.05}
+ul{list-style:none;padding:0}li{background:white;border-radius:12px;margin:1rem 0;padding:1rem}
+a{color:#3029a3;font-weight:700}
+</style></head>
+<body><main>
+<h1>UniTAD Job Monitor</h1>
+<p>Check service health, inspect the UK remote feed and find the API documentation.</p>
+<ul>
+<li><a href="/healthz">Service health</a><br>Confirms the monitoring service responds.</li>
+<li><a href="/v1/jobs/uk-remote">UK remote jobs</a><br>See the recent Jobicy feed and the source link for each vacancy. This feed covers a limited window, separate from the main UniTAD job inventory.</li>
+<li><a href="/docs">API documentation</a><br>View the job-quality and sync telemetry endpoints. Protected endpoints require a token.</li>
+</ul></main></body></html>"""
