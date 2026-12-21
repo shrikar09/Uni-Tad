@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniTAD Rent Benchmarks</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4ff;color:#222047;font:1rem/1.55 system-ui,sans-serif}main{max-width:860px;margin:auto;padding:clamp(18px,5vw,52px)}header{margin-bottom:28px}h1{font-size:clamp(2.2rem,6vw,4.5rem);letter-spacing:-.065em;line-height:1.05;margin:8px 0 16px}section{background:white;padding:clamp(16px,4vw,32px);border-radius:20px;margin-bottom:18px}h2{margin-top:0}label{display:block;font-weight:650}input,select{font:inherit;width:100%;padding:9px;border:1px solid #6d6f89;border-radius:8px;background:white;color:inherit}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}dl div{padding:12px;background:#eef0ff;border-radius:12px}dd{margin:0;font-size:1.45rem;font-weight:700}a{color:#3730a3}p:last-child{margin-bottom:0}
+</style>
+<main>
+<header><strong>UniTAD</strong><h1>Rent Benchmarks</h1><p>Convert a room quote to a monthly equivalent and compare it with the local private-rent average.</p></header>
+<section aria-labelledby="quote"><h2 id="quote">Compare your rent</h2>
+<form id="rent-form"><div class="fields">
+<label>Area<select id="area"><option value="leeds">Leeds</option><option value="birmingham">Birmingham</option></select></label>
+<label>Quoted rent (£)<input id="amount" type="number" required min="0.01" max="100000" step="0.01" value="150"></label>
+<label>Rent period<select id="period"><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+</div></form>
+<dl aria-live="polite"><div><dt>Quote per calendar month</dt><dd id="monthly"></dd></div><div><dt>ONS average private rent per month</dt><dd id="benchmark"></dd></div></dl>
+<p id="difference" role="status"></p>
+<p>Benchmark period: November 2026. <a id="source" href="https://www.ons.gov.uk/visualisations/housingpriceslocal/E08000035/">View the Office for National Statistics source</a>.</p></section>
+<section><h2>Compare the full cost</h2><p>The ONS figure covers the wider private rental market, including whole homes. A student room may have a different price, contract length and bills. A weekly quote is converted using 52 weeks divided by 12 months. For your actual contract total, multiply the weekly quote by the number of weeks you’ll pay for.</p><p>Ask whether utilities are included and check any deposit or upfront payment. This tool uses a dated snapshot and does not show live listings or availability.</p></section>
+</main>
+<script>
+const areas = {
+  leeds: { rent: 1154, code: "E08000035" },
+  birmingham: { rent: 1117, code: "E08000025" }
+};
+function monthlyRent(amount, period) {
+  return period === "weekly" ? amount * 52 / 12 : amount;
+}
+const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+const byId = id => document.getElementById(id);
+const form = byId("rent-form");
+const amount = byId("amount");
+function update() {
+  const area = areas[byId("area").value];
+  byId("benchmark").textContent = pounds.format(area.rent);
+  byId("source").href = "https://www.ons.gov.uk/visualisations/housingpriceslocal/" + area.code + "/";
+  if (!amount.validity.valid) {
+    byId("monthly").textContent = "—";
+    byId("difference").textContent = "Enter a rent between £0.01 and £100,000, using up to two decimal places.";
+    return;
+  }
+  const quote = Math.round(monthlyRent(amount.valueAsNumber, byId("period").value) * 100) / 100;
+  const difference = quote - area.rent;
+  byId("monthly").textContent = pounds.format(quote);
+  byId("difference").textContent = difference === 0
+    ? "Your quote matches the wider-market average."
+    : "Your quote is " + pounds.format(Math.abs(difference)) + " " + (difference < 0 ? "below" : "above") + " the wider-market average.";
+}
+form.addEventListener("input", update);
+form.addEventListener("submit", event => event.preventDefault());
+update();
+</script>
+</html>
