@@ -101,3 +101,36 @@ the in-memory cache. No production database or existing provider credentials are
 Documentation: https://jobicy.com/jobs-rss-feed and https://github.com/Jobicy/remote-jobs-api.
 The new endpoint is isolated in the existing `unitad 2` service. A production UI integration
 remains a separate change.
+
+## Community belonging (ONS)
+
+The additional read-only endpoint retrieves the official ONS Explore Local
+Statistics API indicator for the share of people aged 16+ reporting that they
+feel a sense of belonging to their immediate neighbourhood.
+
+- GET /v1/areas/community?postcode=LS2%209JT
+- GET /v1/areas/community?district_code=E08000035
+- GET /community — browser lookup for the same data.
+
+The service resolves full UK postcodes using Postcodes.io's district GSS code
+and matches English local authorities by their code, not by name. The most
+recent published survey period and its 95% confidence interval accompany the
+score. A missing or suppressed estimate is returned as null, not substituted
+with a deprivation score. Coverage is England only; the measure is neither a
+postcode-level estimate nor a personal or crime safety prediction. The dataset
+is cached for 24 hours, requests are bounded, and failures are returned as
+unavailable with retry guidance. No production data is accessed.
+
+Source: https://www.ons.gov.uk/explore-local-statistics/indicators/neighbourhood-and-community
+(DCMS Community and Engagement Survey; Open Government Licence v3.0).
+
+```mermaid
+flowchart LR
+  U[Postcode or council code] --> P[Postcodes.io district lookup]
+  P --> M[Match English local authority GSS code]
+  O[ONS neighbourhood and community API] --> C[Bounded daily dataset cache]
+  C --> M
+  M --> R[Belonging percentage / period / 95% interval]
+```
+
+The endpoint is exposed on the separate service, not yet on the production app.
